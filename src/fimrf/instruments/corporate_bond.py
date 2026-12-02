@@ -52,11 +52,18 @@ def compute_sensitivities(positions: pd.DataFrame, rates: pd.DataFrame, spreads:
 
 
 def corporate_daily_losses(sens: pd.DataFrame, panel: pd.DataFrame) -> pd.DataFrame:
+    if len(panel.index) == 0:
+        return pd.DataFrame()
+    total_dv01 = sens["dv01"].sum()
+    spread_sensitivities = {
+        factor_col: sens.loc[sens["rating"] == rating, "cs01"].sum()
+        for rating, factor_col in RATING_SPREAD_COL.items()
+    }
     rows = []
     for _, f in panel.iterrows():
-        rate_loss = float(sens["dv01"].sum() * f["rate_level_bp"])
+        rate_loss = float(total_dv01 * f["rate_level_bp"])
         spread_loss = 0.0
-        for rating, factor_col in RATING_SPREAD_COL.items():
-            spread_loss += float(sens.loc[sens["rating"] == rating, "cs01"].sum() * f[factor_col])
+        for factor_col, sensitivity in spread_sensitivities.items():
+            spread_loss += float(sensitivity * f[factor_col])
         rows.append({"date": f["date"], "rates_loss": rate_loss, "corporate_credit_loss": spread_loss, "corporate_total_loss": rate_loss + spread_loss})
     return pd.DataFrame(rows)
