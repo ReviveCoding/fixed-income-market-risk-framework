@@ -28,7 +28,7 @@ from fimrf.specialty.conservative_risk_envelope import conservative_envelope, fa
 from fimrf.specialty.specialty_ablation import build_specialty_ablation
 from fimrf.model_development.release_gate import decide_release
 from fimrf.governance.reports import generate_reports
-from fimrf.governance.enhancement_reports import generate_enhancement_reports
+from fimrf.governance.enhancement_reports import generate_enhancement_reports, generate_reproducibility_report
 
 
 def run_pipeline(root: str | Path | None = None) -> dict:
@@ -150,8 +150,7 @@ def run_pipeline(root: str | Path | None = None) -> dict:
     manifest, manifest_meta = build_reproducibility_manifest(root)
     save_table(manifest, outputs / "reproducibility_manifest.csv")
     write_json(outputs / "reproducibility_metadata.json", manifest_meta)
-    # Regenerate reports after manifest creation so the reproducibility report can include current hashes.
-    generate_enhancement_reports(root)
+    generate_reproducibility_report(root)
     write_json(outputs / "run_summary.json", {
         **context,
         "n_risk_factor_days": int(len(panel)),

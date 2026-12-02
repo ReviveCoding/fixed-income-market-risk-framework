@@ -24,7 +24,6 @@ def generate_enhancement_reports(root: Path) -> None:
     frtb = _read(outputs / "frtb_inspired_diagnostics.csv")
     challengers = _read(outputs / "challenger_model_selection.csv")
     reverse_stress = _read(outputs / "reverse_stress_diagnostics.csv")
-    manifest = _read(outputs / "reproducibility_manifest.csv")
 
     tl = traffic.iloc[0].to_dict() if not traffic.empty else {}
     top_attr = attr.head(5).to_markdown(index=False) if not attr.empty else "No VaR exceptions were observed in the evaluated window."
@@ -38,7 +37,6 @@ def generate_enhancement_reports(root: Path) -> None:
     frtb_table = frtb.to_markdown(index=False) if not frtb.empty else "No FRTB-inspired diagnostics generated."
     challenger_table = challengers.to_markdown(index=False) if not challengers.empty else "No challenger model selection generated."
     reverse_table = reverse_stress.head(10).to_markdown(index=False) if not reverse_stress.empty else "No reverse stress diagnostics generated."
-    manifest_summary = f"{len(manifest)} hashed files" if not manifest.empty else "No reproducibility manifest generated."
 
     write_markdown(reports / "weakness_reinforcement_loop_report.md", "Weakness Reinforcement Loop Report", [
         ("Loop 1: public/small-data readiness", "Identified weakness: v2 already had cached public-compatible samples, but the evidence was still mostly framework-level. Reinforcement: added explicit source catalog, cached sample generation, and small-data validation script so the project can prove local execution without external credentials."),
@@ -89,15 +87,22 @@ def generate_enhancement_reports(root: Path) -> None:
         ("Use", "This supports risk-manager discussion about which scenario families require closer monitoring."),
     ])
 
-    write_markdown(reports / "reproducibility_manifest_report.md", "Reproducibility Manifest Report", [
-        ("Manifest", f"Generated `{manifest_summary}` across configs, source code, scripts, tests, reports, and outputs."),
-        ("Use", "The SHA-256 manifest supports GitHub/local reproducibility review and makes it easier to verify that outputs match the packaged code."),
-        ("Boundary", "The manifest is an engineering control, not a formal audit certification."),
-    ])
+    generate_reproducibility_report(root)
 
     write_markdown(reports / "local_github_runnability_audit.md", "Local and GitHub Runnability Audit", [
         ("Local commands", "`python scripts/create_public_compatible_samples.py`, `python scripts/run_pipeline.py`, `python scripts/run_small_data_validation.py`, and `pytest -q` are the canonical local checks."),
         ("GitHub-ready artifacts", "The project includes requirements, pyproject, Makefile, tests, deterministic cached samples, deterministic fallback, governance reports, and GitHub Actions CI workflow."),
         ("Cleanup", "Generated Python bytecode and pytest cache are excluded from the packaged artifact. Runtime outputs are reproducible and can be regenerated."),
         ("Remaining caveat", "Live public downloads require internet access. The default repository path remains offline-runnable through cached public-compatible samples and deterministic fallback."),
+    ])
+
+
+def generate_reproducibility_report(root: Path) -> None:
+    reports = root / "reports"
+    manifest = _read(root / "outputs" / "reproducibility_manifest.csv")
+    manifest_summary = f"{len(manifest)} hashed files" if not manifest.empty else "No reproducibility manifest generated."
+    write_markdown(reports / "reproducibility_manifest_report.md", "Reproducibility Manifest Report", [
+        ("Manifest", f"Generated `{manifest_summary}` across configs, source code, scripts, tests, reports, and outputs."),
+        ("Use", "The SHA-256 manifest supports GitHub/local reproducibility review and makes it easier to verify that outputs match the packaged code."),
+        ("Boundary", "The manifest is an engineering control, not a formal audit certification."),
     ])
