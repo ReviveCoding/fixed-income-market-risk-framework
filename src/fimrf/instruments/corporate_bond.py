@@ -42,10 +42,10 @@ def compute_sensitivities(positions: pd.DataFrame, rates: pd.DataFrame, spreads:
         spread = float(latest_spreads[spread_col])
         base = price_fixed_rate_bond(100, row["coupon_pct"], int(row["maturity_years"]), latest_rate, spread)
         up_rate = price_fixed_rate_bond(100, row["coupon_pct"], int(row["maturity_years"]), latest_rate + 0.01, spread)
-        up_spread = price_fixed_rate_bond(100, row["coupon_pct"], int(row["maturity_years"]), latest_rate, spread + 0.01)
         market_value = base / 100.0 * row["notional"]
         dv01 = max((base - up_rate) / 100.0 * row["notional"], 0.0)
-        cs01 = max((base - up_spread) / 100.0 * row["notional"], 0.0)
+        # Both shocks add one basis point to the same discount yield.
+        cs01 = dv01
         duration_proxy = dv01 / max(market_value, 1.0) * 10000
         rows.append({**row.to_dict(), "price": base, "market_value": market_value, "dv01": dv01, "cs01": cs01, "oas01": cs01, "duration_proxy": duration_proxy})
     return pd.DataFrame(rows)
