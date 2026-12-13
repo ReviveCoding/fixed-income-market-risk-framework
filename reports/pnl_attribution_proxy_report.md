@@ -6,20 +6,20 @@ Adds an actual-vs-hypothetical P&L proxy to support model-performance discussion
 
 ## Summary
 
-Actual/hypothetical correlation: 0.9997848482410968; p95 unexplained ratio: 0.1168761569705302; status: `PASS`.
+Actual/hypothetical correlation: 0.9997815283987312; p95 unexplained ratio: 0.1184885691831973; status: `PASS`.
 
 ## Sample rows
 
 | date       |   actual_pnl_proxy |   hypothetical_pnl_proxy |   unexplained_pnl_proxy |   absolute_unexplained_ratio | dominant_loss_factor   |
 |:-----------|-------------------:|-------------------------:|------------------------:|-----------------------------:|:-----------------------|
-| 2022-12-26 |   807917           |         824806           |               -16889.5  |                    0.0180333 | rates                  |
-| 2022-12-27 |    32141.6         |          27018.6         |                 5122.95 |                    0.0369129 | rates                  |
-| 2022-12-28 |        2.52714e+06 |              2.56752e+06 |               -40382.1  |                    0.015072  | corporate_credit       |
-| 2022-12-29 |       -1.21161e+06 |             -1.24134e+06 |                29722.9  |                    0.0219664 | corporate_credit       |
-| 2022-12-30 |   132232           |         118639           |                13592.4  |                    0.0589936 | rates                  |
-| 2023-01-02 |   472735           |         478954           |                -6219.13 |                    0.0105281 | corporate_credit       |
-| 2023-01-03 |   525732           |         532375           |                -6642.94 |                    0.0103129 | corporate_credit       |
-| 2023-01-04 |   194541           |         188071           |                 6470.15 |                    0.0215789 | corporate_credit       |
+| 2022-12-26 |   838824           |         856437           |               -17612.1  |                    0.018105  | rates                  |
+| 2022-12-27 |    29004.1         |          23661.9         |                 5342.14 |                    0.0381572 | rates                  |
+| 2022-12-28 |        2.63713e+06 |              2.67924e+06 |               -42110    |                    0.0150631 | corporate_credit       |
+| 2022-12-29 |       -1.26887e+06 |             -1.29986e+06 |                30994.6  |                    0.0218857 | corporate_credit       |
+| 2022-12-30 |   137529           |         123355           |                14174    |                    0.0591331 | rates                  |
+| 2023-01-02 |   498082           |         504568           |                -6485.23 |                    0.0104447 | corporate_credit       |
+| 2023-01-03 |   554229           |         561156           |                -6927.17 |                    0.0102246 | corporate_credit       |
+| 2023-01-04 |   201611           |         194864           |                 6746.99 |                    0.0216802 | corporate_credit       |
 
 ## Use
 

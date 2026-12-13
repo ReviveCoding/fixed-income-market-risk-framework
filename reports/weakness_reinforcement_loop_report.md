@@ -12,11 +12,11 @@ Identified weakness: VaR exceptions were counted but not fully attributed. Reinf
 
 Identified weakness: the v2 residual correction could leave the exception rate unchanged. Reinforcement: replaced it with a bounded empirical breach-ratio correction and preserved ablation/false-safe metrics. Current specialty ablation:
 
-| module                     |   exception_rate |   relative_change_vs_vanilla |
-|:---------------------------|-----------------:|-----------------------------:|
-| vanilla_historical_var     |       0.0154083  |                   0          |
-| residual_var_correction    |       0.00616333 |                  -0.00924499 |
-| conservative_risk_envelope |       0.0046225  |                  -0.0107858  |
+| module                     |   exception_rate |   relative_change_vs_vanilla | split   |   observations |
+|:---------------------------|-----------------:|-----------------------------:|:--------|---------------:|
+| vanilla_historical_var     |                0 |                            0 | test    |            130 |
+| residual_var_correction    |                0 |                            0 | test    |            130 |
+| conservative_risk_envelope |                0 |                            0 | test    |            130 |
 
 ## Loop 4: securitized proxy depth
 
@@ -26,11 +26,11 @@ Identified weakness: securitized-products proxy stress was mostly scenario-multi
 
 Identified weakness: v3 still lacked explicit challenger model selection, P&L attribution proxy, FRTB-inspired liquidity-horizon diagnostics, reverse stress tests, and reproducibility hashing. Reinforcement: added challenger selection table, PLA-style proxy summary, FRTB-inspired ES/liquidity-horizon diagnostics, reverse stress multipliers, and a file-hash reproducibility manifest. Challenger summary:
 
-| candidate                  |   exception_rate |   false_safe_rate |   coverage_overreach_proxy |   complexity_penalty |   target_exception_rate |   exception_excess |   exception_shortfall |   review_score | selected   | selection_rationale                |
-|:---------------------------|-----------------:|------------------:|---------------------------:|---------------------:|------------------------:|-------------------:|----------------------:|---------------:|:-----------|:-----------------------------------|
-| residual_corrected_var     |       0.00616333 |        0.00616333 |                      0.004 |                0.004 |                    0.01 |         0          |            0.00383667 |     0.00819183 | True       | selected champion for review       |
-| vanilla_historical_var     |       0.0154083  |        0.0154083  |                      0     |                0     |                    0.01 |         0.00540832 |            0          |     0.0154391  | False      | retained as challenger / benchmark |
-| conservative_tail_envelope |       0.00616333 |        0.0046225  |                      0.025 |                0.02  |                    0.01 |         0          |            0.00383667 |     0.0289796  | False      | retained as challenger / benchmark |
+| candidate                  |   exception_rate |   false_safe_rate |   coverage_overreach_proxy |   complexity_penalty |   target_exception_rate |   exception_excess |   exception_shortfall |   review_score | selected   | selection_rationale                | selection_split   |   validation_days |   test_days |   test_exception_rate |
+|:---------------------------|-----------------:|------------------:|---------------------------:|---------------------:|------------------------:|-------------------:|----------------------:|---------------:|:-----------|:-----------------------------------|:------------------|------------------:|------------:|----------------------:|
+| vanilla_historical_var     |       0.00769231 |        0.00769231 |                        0   |                0     |                    0.01 |                  0 |            0.00230769 |     0.00311538 | True       | selected champion for review       | validation        |               130 |         130 |                     0 |
+| conservative_tail_envelope |       0.00769231 |        0.00769231 |                        0   |                0.02  |                    0.01 |                  0 |            0.00230769 |     0.0231154  | False      | retained as challenger / benchmark | validation        |               130 |         130 |                     0 |
+| residual_corrected_var     |       0          |        0          |                        0.4 |                0.004 |                    0.01 |                  0 |            0.01       |     0.1075     | False      | retained as challenger / benchmark | validation        |               130 |         130 |                     0 |
 
 ## Stop condition
 

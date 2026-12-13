@@ -72,7 +72,6 @@ def generate_reports(root: Path, context: dict) -> None:
     var99 = context.get('historical_var_99', 0.0)
     es99 = context.get('historical_es_99', 0.0)
     stressed = context.get('stressed_var_99', 0.0)
-    release = context.get('release_status', 'REVIEW')
 
     inventory = generate_model_inventory(root)
     generate_public_data_readiness(root, source, mortgage_source)
@@ -108,10 +107,6 @@ def generate_reports(root: Path, context: dict) -> None:
         ('Scenario library', 'Parallel rate shock, curve proxy shock, IG/HY spread widening, liquidity spread shock, and mortgage default/severity shock are evaluated.'),
         ('Use', 'Stress losses complement VaR and ES because VaR alone can miss stressed-but-plausible joint moves.'),
     ])
-    write_markdown(reports / 'backtesting_report.md', 'Backtesting Report', [
-        ('Method', 'Rolling 250-day, one-day 99% VaR backtesting is used with exception count, Kupiec POF, Christoffersen independence, and exception severity.'),
-        ('Result', f'Release-gate status from backtesting and false-safe diagnostics: `{release}`.'),
-    ])
     write_markdown(reports / 'assumption_impact_report.md', 'Assumption Impact Report', [
         ('Compared assumptions', 'Historical vs Monte Carlo VaR, Gaussian vs Student-t tails, rolling vs EWMA volatility, 1-day vs 10-day horizon, stressed correlation, delta-gamma uplift, and securitized proxy stresses.'),
         ('Purpose', 'This converts model development from a single point estimate into an explicit comparison of modeling choices and limitations.'),
@@ -145,6 +140,19 @@ def generate_reports(root: Path, context: dict) -> None:
     ])
     write_markdown(reports / 'compensating_controls.md', 'Compensating Controls', [
         ('Controls', 'Claim boundary, reproducible seed, data-lineage report, source catalog, synthetic fallback, backtesting diagnostics, model-risk findings, and conservative release gate.'),
+    ])
+    if "release_status" in context:
+        generate_decision_reports(root, context)
+
+
+def generate_decision_reports(root: Path, context: dict) -> None:
+    reports = root / "reports"
+    release = context["release_status"]
+    candidate = context.get("selected_candidate", "model")
+    test_days = context.get("test_days", "the")
+    write_markdown(reports / 'backtesting_report.md', 'Backtesting Report', [
+        ('Method', 'Rolling 250-day, one-day 99% VaR backtesting is used with exception count, Kupiec POF, Christoffersen independence, and exception severity.'),
+        ('Result', f'The validation-selected {candidate} received `{release}` over {test_days} subsequent test days. Full-period backtests are descriptive.'),
     ])
     write_markdown(reports / 'executive_risk_summary.md', 'Executive Risk Summary', [
         ('Summary', f'The framework generated fixed-income VaR/ES, stress, backtesting, specialty ablation, source-readiness, and governance outputs with final release status `{release}`.'),

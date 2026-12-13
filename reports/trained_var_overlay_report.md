@@ -20,14 +20,12 @@ log_var_99, rolling_vol, abs_loss_lag1, loss_to_var_lag1, rolling_exception_20, 
 
 | split      | policy              |   observations |   exception_rate |   exception_count |   mean_utilization |   p95_utilization |   false_safe_days |   avg_overconservatism |   review_burden_amber_red |   red_days |   amber_days |
 |:-----------|:--------------------|---------------:|-----------------:|------------------:|-------------------:|------------------:|------------------:|-----------------------:|--------------------------:|-----------:|-------------:|
-| train      | vanilla_var         |            388 |        0.0489691 |                19 |           0.42071  |          0.989969 |                19 |              0         |                        39 |         19 |           20 |
-| train      | trained_var_overlay |            388 |        0.0463918 |                18 |           0.413212 |          0.977735 |                18 |              0.0155746 |                        36 |         18 |           18 |
-| validation | vanilla_var         |            129 |        0         |                 0 |           0.149373 |          0.386493 |                 0 |              0         |                         0 |          0 |            0 |
-| validation | trained_var_overlay |            129 |        0         |                 0 |           0.143026 |          0.369537 |                 0 |              0.0460852 |                         0 |          0 |            0 |
-| test       | vanilla_var         |            130 |        0         |                 0 |           0.190033 |          0.561115 |                 0 |              0         |                         0 |          0 |            0 |
-| test       | trained_var_overlay |            130 |        0         |                 0 |           0.181084 |          0.541322 |                 0 |              0.0515886 |                         0 |          0 |            0 |
-| all        | vanilla_var         |            647 |        0.0293663 |                19 |           0.320261 |          0.888894 |                19 |              0         |                        39 |         19 |           20 |
-| all        | trained_var_overlay |            647 |        0.0278207 |                18 |           0.312701 |          0.877057 |                18 |              0.028894  |                        36 |         18 |           18 |
+| train      | vanilla_var         |            387 |        0.0439276 |                17 |           0.41662  |          0.971736 |                17 |              0         |                        37 |         17 |           20 |
+| train      | trained_var_overlay |            387 |        0.0413437 |                16 |           0.409751 |          0.960397 |                16 |              0.0145085 |                        35 |         16 |           19 |
+| validation | vanilla_var         |            128 |        0         |                 0 |           0.149698 |          0.387956 |                 0 |              0         |                         0 |          0 |            0 |
+| validation | trained_var_overlay |            128 |        0         |                 0 |           0.145699 |          0.380256 |                 0 |              0.0283335 |                         0 |          0 |            0 |
+| test       | vanilla_var         |            130 |        0         |                 0 |           0.191195 |          0.578125 |                 0 |              0         |                         0 |          0 |            0 |
+| test       | trained_var_overlay |            130 |        0         |                 0 |           0.185428 |          0.56322  |                 0 |              0.0326718 |                         0 |          0 |            0 |
 
 ## Claim boundary
 

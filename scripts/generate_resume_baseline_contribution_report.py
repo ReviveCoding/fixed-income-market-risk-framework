@@ -13,7 +13,6 @@ OUT_MD = REPORTS / "resume_baseline_contribution_report.md"
 
 policy_path = OUTPUTS / "risk_limit_policy_comparison.csv"
 overlay_path = OUTPUTS / "trained_var_overlay_evaluation.csv"
-ops_path = OUTPUTS / "operational_experiment_summary.csv"
 
 if not policy_path.exists():
     raise FileNotFoundError("Missing outputs/risk_limit_policy_comparison.csv. Run scripts/train_var_overlay_and_ops.py first.")
@@ -29,14 +28,10 @@ def pct_reduction(base, new):
 
 vanilla = policy[policy["policy"].eq("vanilla_var")].iloc[0]
 
-# Prefer the actually selected policy from the operational experiment.
-selected_policy = "residual_corrected_var"
-if ops_path.exists():
-    ops = pd.read_csv(ops_path)
-    m = dict(zip(ops["metric"].astype(str), ops["value"].astype(str)))
-    selected_policy = m.get("selected_operations_policy", selected_policy)
-
-selected = policy[policy["policy"].eq(selected_policy)].iloc[0]
+if not policy["split"].eq("test").all() or policy["selected_on_validation"].sum() != 1:
+    raise ValueError("Expected test results for one validation-selected policy")
+selected = policy.loc[policy["selected_on_validation"]].iloc[0]
+selected_policy = selected["policy"]
 
 rows = []
 
@@ -104,10 +99,10 @@ add(
 # Add trained overlay as a challenger, not the champion.
 if overlay_path.exists():
     ov = pd.read_csv(overlay_path)
-    all_rows = ov[ov["split"].astype(str).str.lower().eq("all")]
-    if not all_rows.empty:
-        v = all_rows[all_rows["policy"].eq("vanilla_var")].iloc[0]
-        t = all_rows[all_rows["policy"].eq("trained_var_overlay")].iloc[0]
+    test_rows = ov[ov["split"].astype(str).str.lower().eq("test")]
+    if not test_rows.empty:
+        v = test_rows[test_rows["policy"].eq("vanilla_var")].iloc[0]
+        t = test_rows[test_rows["policy"].eq("trained_var_overlay")].iloc[0]
         rows.append({
             "metric": "trained_overlay_exception_rate",
             "baseline": "vanilla_var",
@@ -117,7 +112,7 @@ if overlay_path.exists():
             "absolute_change": float(t["exception_rate"]) - float(v["exception_rate"]),
             "relative_reduction_pct": pct_reduction(v["exception_rate"], t["exception_rate"]),
             "unit": "rate",
-            "note": "Challenger model improved slightly but was not selected as operations champion."
+            "note": "Test period comparison after validation selection."
         })
         rows.append({
             "metric": "trained_overlay_false_safe_days",
@@ -149,20 +144,15 @@ review_reduction = pct_reduction(vanilla["review_burden_amber_red"], selected["r
 resume_bullet_1 = (
     "Built and locally validated a fixed-income market-risk model development framework "
     "with public-compatible Treasury/OAS data, synthetic corporate-credit portfolios, "
-    "Freddie Mac CRT-enhanced mortgage proxy pools, VaR/ES, stressed VaR, rolling backtesting, "
+    "mortgage proxy pools, VaR/ES, stressed VaR, rolling backtesting, "
     "P&L attribution proxy, FRTB-inspired diagnostics, reverse stress testing, and "
     "function/performance evaluation reports."
 )
 
 resume_bullet_2 = (
-    f"Trained a lightweight VaR multiplier overlay as a challenger model and ran a daily "
-    f"market-risk operations simulation comparing vanilla, residual-corrected, trained-overlay, "
-    f"stress-gate, conservative-envelope, and hybrid policies; selected {selected_policy}, "
-    f"reducing simulated exception rate from {float(vanilla['exception_rate'])*100:.2f}% to "
-    f"{float(selected['exception_rate'])*100:.2f}% ({exception_reduction:.1f}% relative reduction), "
-    f"false-safe days from {int(vanilla['false_safe_days'])} to {int(selected['false_safe_days'])}, "
-    f"and RED/AMBER review burden from {int(vanilla['review_burden_amber_red'])} to "
-    f"{int(selected['review_burden_amber_red'])} days."
+    f"Compared six daily risk policies using chronological training, validation and test periods. "
+    f"The validation choice ({selected_policy}) recorded {int(selected['exception_count'])} absolute-move breaches "
+    f"in {int(selected['observations'])} test days versus {int(vanilla['exception_count'])} for vanilla VaR."
 )
 
 report = f"""# Resume Baseline Contribution Report
@@ -181,14 +171,16 @@ This report translates model-development and operations-simulation outputs into 
 
 ## Baseline-vs-method summary
 
-{summary.to_markdown(index=False)}
+{summary.fillna("NA").to_markdown(index=False)}
 
-## Main improvement claims
+## Test period outcomes
 
-- Exception rate: {float(vanilla['exception_rate'])*100:.2f}% → {float(selected['exception_rate'])*100:.2f}% ({exception_reduction:.1f}% relative reduction)
-- False-safe days: {int(vanilla['false_safe_days'])} → {int(selected['false_safe_days'])} ({false_safe_reduction:.1f}% relative reduction)
-- RED/AMBER review burden: {int(vanilla['review_burden_amber_red'])} → {int(selected['review_burden_amber_red'])} days ({review_reduction:.1f}% relative reduction)
-- Tradeoff: selected policy is more conservative, with avg_overconservatism = {float(selected['avg_overconservatism']):.2f}
+Relative reductions are undefined for zero baselines. A tie provides no evidence of improvement.
+
+- Exception rate: {float(vanilla['exception_rate'])*100:.2f}% → {float(selected['exception_rate'])*100:.2f}% (relative reduction {fmt_pct(exception_reduction)})
+- False-safe days: {int(vanilla['false_safe_days'])} → {int(selected['false_safe_days'])} (relative reduction {fmt_pct(false_safe_reduction)})
+- RED/AMBER review burden: {int(vanilla['review_burden_amber_red'])} → {int(selected['review_burden_amber_red'])} days (relative reduction {fmt_pct(review_reduction)})
+- Average proportional uplift over baseline = {float(selected['avg_overconservatism']):.2f}
 
 ## Resume-ready bullets
 
@@ -198,7 +190,7 @@ This report translates model-development and operations-simulation outputs into 
 
 ## Claim boundary
 
-These metrics are from an offline/local simulation using public-compatible market data artifacts, synthetic corporate-credit portfolios, Freddie Mac CRT-enhanced mortgage proxy pools, and proxy P&L/risk outputs. They should not be described as production bank results, proprietary trading-desk results, regulatory capital certification, or official Freddie Mac model replication.
+These metrics are from an offline/local simulation using public-compatible market data artifacts, synthetic corporate-credit portfolios, mortgage proxy pools, and proxy P&L/risk outputs. They should not be described as production bank results, proprietary trading-desk results, regulatory capital certification, or official Freddie Mac model replication.
 """
 
 OUT_MD.write_text(report, encoding="utf-8")
@@ -207,7 +199,7 @@ print(f"Wrote {OUT_CSV}")
 print(f"Wrote {OUT_MD}")
 print()
 print("Resume-safe main metrics:")
-print(f"Exception rate: {float(vanilla['exception_rate'])*100:.2f}% -> {float(selected['exception_rate'])*100:.2f}% ({exception_reduction:.1f}% relative reduction)")
-print(f"False-safe days: {int(vanilla['false_safe_days'])} -> {int(selected['false_safe_days'])} ({false_safe_reduction:.1f}% relative reduction)")
-print(f"RED/AMBER review burden: {int(vanilla['review_burden_amber_red'])} -> {int(selected['review_burden_amber_red'])} ({review_reduction:.1f}% relative reduction)")
+print(f"Exception rate: {float(vanilla['exception_rate'])*100:.2f}% -> {float(selected['exception_rate'])*100:.2f}% (relative reduction {fmt_pct(exception_reduction)})")
+print(f"False-safe days: {int(vanilla['false_safe_days'])} -> {int(selected['false_safe_days'])} (relative reduction {fmt_pct(false_safe_reduction)})")
+print(f"RED/AMBER review burden: {int(vanilla['review_burden_amber_red'])} -> {int(selected['review_burden_amber_red'])} (relative reduction {fmt_pct(review_reduction)})")
 print(f"Selected policy: {selected_policy}")

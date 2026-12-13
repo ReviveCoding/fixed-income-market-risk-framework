@@ -2,7 +2,7 @@
 
 ## Manifest
 
-Generated `156 hashed files` across configs, source code, scripts, tests, reports, and outputs.
+Generated `150 hashed files` across configs, source code, scripts, tests, reports, and outputs.
 
 ## Use
 
