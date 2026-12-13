@@ -77,7 +77,7 @@ def generate_enhancement_reports(root: Path) -> None:
 
     write_markdown(reports / "challenger_model_selection_report.md", "Challenger Model Selection Report", [
         ("Purpose", "Compares vanilla historical VaR, residual-corrected VaR, and conservative tail-envelope variants using exception rate, false-safe rate, overreach proxy, and complexity penalty."),
-        ("Selection table", challenger_table),
+        ("Validation ranking and test results", "The review score uses validation only. The last column reports subsequent test performance.\n\n" + challenger_table),
         ("Use", "This converts model development from a single chosen model into an explicit champion/challenger decision record."),
     ])
 

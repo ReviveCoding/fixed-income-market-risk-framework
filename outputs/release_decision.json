@@ -1,6 +1,15 @@
 {
+  "candidate": "vanilla_historical_var",
+  "false_safe_rate": 0.0,
+  "kupiec_exception_rate": 0.0,
+  "kupiec_exceptions": 0,
+  "kupiec_lr_pof": 2.613087321650383,
+  "kupiec_n": 130,
+  "kupiec_p_value": 0.10598524630310668,
   "reasons": [
     "All release-gate checks passed under offline synthetic/public-compatible boundary"
   ],
-  "release_status": "PASS"
+  "release_status": "PASS",
+  "required_reports_found": 8,
+  "split": "test"
 }

@@ -7,7 +7,6 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 REPORTS = ROOT / "reports"
 OUTPUTS = ROOT / "outputs"
-DATA = ROOT / "data" / "cached_samples"
 
 REPORTS.mkdir(exist_ok=True)
 OUTPUTS.mkdir(exist_ok=True)
@@ -29,8 +28,6 @@ def add(section, metric, value, status="INFO", note=""):
 # 1. Functional evaluation: required files/artifacts
 required_files = [
     "outputs/run_summary.json",
-    "outputs/freddie_crt_sample_summary.csv",
-    "reports/freddie_crt_sample_build_report.md",
     "outputs/var_es_by_portfolio.csv",
     "outputs/backtesting_exceptions.csv",
     "outputs/challenger_model_selection.csv",
@@ -45,6 +42,7 @@ required_files = [
     "outputs/trained_var_overlay_predictions.csv",
     "outputs/trained_var_overlay_evaluation.csv",
     "outputs/daily_risk_operations_log.csv",
+    "outputs/risk_limit_policy_validation.csv",
     "outputs/risk_limit_policy_comparison.csv",
     "outputs/action_recommendation_log.csv",
     "outputs/operational_experiment_summary.csv",
@@ -78,22 +76,24 @@ if run_summary_path.exists():
 
 # 3. Freddie CRT sample evaluation
 freddie_path = OUTPUTS / "freddie_crt_sample_summary.csv"
-if freddie_path.exists():
+mortgage_path = OUTPUTS / "mortgage_pool_features.csv"
+m = pd.read_csv(mortgage_path)
+has_pools = "pool_type" in m.columns
+if has_pools and freddie_path.exists():
     f = pd.read_csv(freddie_path)
     add("freddie_crt_sample", "rows_in_summary", len(f), "PASS" if len(f) >= 2 else "FAIL")
     add("freddie_crt_sample", "contains_high_ltv_hqa", "high_ltv_hqa" in set(f["pool_type"]), "PASS" if "high_ltv_hqa" in set(f["pool_type"]) else "FAIL")
     add("freddie_crt_sample", "contains_low_ltv_dna", "low_ltv_dna" in set(f["pool_type"]), "PASS" if "low_ltv_dna" in set(f["pool_type"]) else "FAIL")
     add("freddie_crt_sample", "total_loans", int(f["loans"].sum()), "PASS" if f["loans"].sum() >= 3000 else "REVIEW")
 
-mortgage_path = DATA / "mortgage_pool_sample.csv"
-if mortgage_path.exists():
-    m = pd.read_csv(mortgage_path)
+if not m.empty:
     add("mortgage_sample_quality", "loan_rows", len(m), "PASS" if len(m) >= 1000 else "REVIEW")
     add("mortgage_sample_quality", "mean_fico", round(float(m["fico"].mean()), 3), "PASS" if m["fico"].mean() > 650 else "FAIL")
     add("mortgage_sample_quality", "min_fico", round(float(m["fico"].min()), 3), "PASS" if m["fico"].min() > 350 else "FAIL")
     add("mortgage_sample_quality", "mean_ltv", round(float(m["ltv"].mean()), 3), "PASS" if m["ltv"].mean() > 60 else "FAIL")
-    add("mortgage_sample_quality", "hqa_avg_ltv", round(float(m[m["pool_type"] == "high_ltv_hqa"]["ltv"].mean()), 3), "PASS")
-    add("mortgage_sample_quality", "dna_avg_ltv", round(float(m[m["pool_type"] == "low_ltv_dna"]["ltv"].mean()), 3), "PASS")
+    if has_pools:
+        add("mortgage_sample_quality", "hqa_avg_ltv", round(float(m[m["pool_type"] == "high_ltv_hqa"]["ltv"].mean()), 3), "PASS")
+        add("mortgage_sample_quality", "dna_avg_ltv", round(float(m[m["pool_type"] == "low_ltv_dna"]["ltv"].mean()), 3), "PASS")
 
 # 4. Backtesting / performance evaluation
 bt_path = OUTPUTS / "backtesting_exceptions.csv"
@@ -139,26 +139,26 @@ if overlay_eval_path.exists():
     ov = pd.read_csv(overlay_eval_path)
     add("trained_var_overlay", "evaluation_rows", len(ov), "PASS" if len(ov) >= 2 else "REVIEW")
 
-    all_rows = ov[ov["split"].astype(str).str.lower().eq("all")]
-    if not all_rows.empty and {"policy", "exception_rate", "false_safe_days"}.issubset(all_rows.columns):
-        vanilla = all_rows[all_rows["policy"].eq("vanilla_var")]
-        trained = all_rows[all_rows["policy"].eq("trained_var_overlay")]
+    test_rows = ov[ov["split"].astype(str).str.lower().eq("test")]
+    if not test_rows.empty and {"policy", "exception_rate", "false_safe_days"}.issubset(test_rows.columns):
+        vanilla = test_rows[test_rows["policy"].eq("vanilla_var")]
+        trained = test_rows[test_rows["policy"].eq("trained_var_overlay")]
         if not vanilla.empty and not trained.empty:
             vanilla_exception = float(vanilla["exception_rate"].iloc[0])
             trained_exception = float(trained["exception_rate"].iloc[0])
             vanilla_false_safe = int(vanilla["false_safe_days"].iloc[0])
             trained_false_safe = int(trained["false_safe_days"].iloc[0])
 
-            add("trained_var_overlay", "all_vanilla_exception_rate", round(vanilla_exception, 6), "PASS")
-            add("trained_var_overlay", "all_trained_exception_rate", round(trained_exception, 6), "PASS")
+            add("trained_var_overlay", "test_vanilla_exception_rate", round(vanilla_exception, 6), "PASS")
+            add("trained_var_overlay", "test_trained_exception_rate", round(trained_exception, 6), "PASS")
             add(
                 "trained_var_overlay",
                 "trained_overlay_exception_improvement",
                 round(vanilla_exception - trained_exception, 6),
                 "PASS" if trained_exception <= vanilla_exception else "REVIEW",
             )
-            add("trained_var_overlay", "all_vanilla_false_safe_days", vanilla_false_safe, "PASS")
-            add("trained_var_overlay", "all_trained_false_safe_days", trained_false_safe, "PASS")
+            add("trained_var_overlay", "test_vanilla_false_safe_days", vanilla_false_safe, "PASS")
+            add("trained_var_overlay", "test_trained_false_safe_days", trained_false_safe, "PASS")
 
 ops_summary_path = OUTPUTS / "operational_experiment_summary.csv"
 if ops_summary_path.exists():
@@ -201,7 +201,7 @@ if policy_path.exists():
 df = pd.DataFrame(records)
 df.to_csv(summary_csv, index=False)
 
-overall = "PASS" if not (df["status"] == "FAIL").any() else "FAIL"
+overall = "FAIL" if (df.status == "FAIL").any() else "REVIEW" if (df.status == "REVIEW").any() else "PASS"
 
 report = f"""# Function and Performance Evaluation Report
 
@@ -219,8 +219,7 @@ This report summarizes functional correctness and model-performance evidence for
 - Local package import
 - Pipeline execution
 - Required artifact generation
-- Freddie Mac CRT sample adapter
-- HQA/DNA mortgage-pool separation
+- Mortgage input availability and pool types when supplied
 - Test suite execution
 - Required report/output availability
 
@@ -233,7 +232,7 @@ This report summarizes functional correctness and model-performance evidence for
 - Challenger model selection
 - FRTB-inspired diagnostics
 - Reverse stress diagnostics
-- Freddie CRT data-quality sanity checks
+- Mortgage proxy quality checks
 - Trained VaR overlay evaluation
 - Daily risk operations policy comparison
 - Limit-monitoring action simulation
@@ -244,7 +243,7 @@ This report summarizes functional correctness and model-performance evidence for
 
 ## Interpretation
 
-The framework has passed local functional validation and generated model-performance artifacts. The Freddie CRT-enhanced local run uses real Freddie Mac CRT loan-level disclosure rows for mortgage-pool attributes while keeping delinquency and prepayment as project-specific proxy fields. The project should therefore be described as a public-data-compatible, local/offline, regulatory-style fixed-income market-risk framework, not as a production bank model or regulatory capital-certified implementation.
+The current pipeline evaluated {len(m)} mortgage proxy rows. The row-count review threshold is 1,000. Separate loan disclosure reports do not establish which inputs were used in this run. The policy comparison covers test dates only. A zero baseline breach count cannot establish a relative reduction.
 
 ## Claim boundary
 
@@ -253,10 +252,10 @@ The framework has passed local functional validation and generated model-perform
 - No official Freddie Mac performance model replication.
 - No production securitized-products valuation.
 - No regulatory capital certification.
-- Freddie CRT fields are used for local-enhanced mortgage-pool proxy attributes.
+
 """
 
-report_path.write_text(report, encoding="utf-8")
+report_path.write_text(report.rstrip() + "\n", encoding="utf-8")
 
 print(f"Wrote {summary_csv}")
 print(f"Wrote {report_path}")

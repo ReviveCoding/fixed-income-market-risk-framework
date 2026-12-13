@@ -1,4 +1,4 @@
 dominant_factor,market_health_state,exceptions,avg_severity,max_severity,exception_share
-corporate_credit,elevated,5,1816645.8483810872,3481996.4179627653,0.5
-corporate_credit,stressed,4,717461.588093218,1146111.0318986783,0.4
-corporate_credit,normal,1,528020.2288616507,528020.2288616507,0.1
+corporate_credit,stressed,6,1128228.7032932325,3452173.304629561,0.6
+corporate_credit,elevated,2,2313264.636550338,3643700.3050079886,0.2
+corporate_credit,normal,2,826564.9763321902,1102164.4701889078,0.2

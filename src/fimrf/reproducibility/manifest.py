@@ -27,6 +27,9 @@ def build_reproducibility_manifest(root: Path) -> tuple[pd.DataFrame, dict]:
         for p in sorted(base.rglob("*")):
             if not p.is_file() or "__pycache__" in p.parts or p.suffix == ".pyc":
                 continue
+            if p.name in {"reproducibility_manifest.csv", "reproducibility_metadata.json",
+                          "reproducibility_manifest_report.md"} or p.suffix == ".parquet":
+                continue  # Self-referential outputs and ignored local cache files.
             # Avoid hashing very large artifacts if a future user adds them.
             size = p.stat().st_size
             if size > 10 * 1024 * 1024:

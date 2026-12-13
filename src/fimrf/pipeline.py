@@ -14,20 +14,19 @@ from fimrf.instruments.securitized_proxy import build_tranche_cashflows, securit
 from fimrf.instruments.securitized_grid import securitized_stress_grid, securitized_grid_quality_checks
 from fimrf.risk_models.var import historical_var, expected_shortfall, monte_carlo_var, stressed_var
 from fimrf.risk_models.stress_testing import run_stress_scenarios
-from fimrf.backtesting.tests import rolling_var_backtest
+from fimrf.backtesting.tests import rolling_var_backtest, kupiec_pof
 from fimrf.model_development.assumption_sensitivity import assumption_sensitivity
 from fimrf.model_development.backtesting_enhancements import traffic_light_backtest, exception_attribution, var_stability_diagnostics
 from fimrf.model_development.pnl_attribution_proxy import pnl_attribution_proxy
 from fimrf.model_development.frtb_inspired_diagnostics import frtb_inspired_diagnostics
-from fimrf.model_development.challenger_selection import challenger_selection
+from fimrf.model_development.challenger_selection import evaluate_challengers
 from fimrf.model_development.reverse_stress import reverse_stress_diagnostics
 from fimrf.reproducibility.manifest import build_reproducibility_manifest
 from fimrf.specialty.market_health_timestep import assign_market_health_timestep
-from fimrf.specialty.residual_var_correction import residual_var_correction
-from fimrf.specialty.conservative_risk_envelope import conservative_envelope, false_safe_metrics
+from fimrf.specialty.conservative_risk_envelope import false_safe_metrics
 from fimrf.specialty.specialty_ablation import build_specialty_ablation
 from fimrf.model_development.release_gate import decide_release
-from fimrf.governance.reports import generate_reports
+from fimrf.governance.reports import generate_decision_reports, generate_reports
 from fimrf.governance.enhancement_reports import generate_enhancement_reports, generate_reproducibility_report
 
 
@@ -66,7 +65,11 @@ def run_pipeline(root: str | Path | None = None) -> dict:
     save_table(sec_grid, outputs / "securitized_stress_grid.csv")
     save_table(sec_grid_checks, outputs / "securitized_grid_quality_checks.csv")
 
-    corp_losses = corporate_daily_losses(sens, panel)
+    # The current marks above are for current stress diagnostics only.
+    opening_sens = compute_sensitivities(
+        positions, rates[rates.date < panel.date.min()], spreads[spreads.date < panel.date.min()]
+    )
+    corp_losses = corporate_daily_losses(opening_sens, panel)
     sec_losses = securitized_daily_losses(panel, tranche_summary)
     losses = corp_losses.merge(sec_losses, on="date", how="inner")
     losses["total_loss"] = losses["rates_loss"] + losses["corporate_credit_loss"] + losses["securitized_proxy_loss"]
@@ -119,45 +122,66 @@ def run_pipeline(root: str | Path | None = None) -> dict:
     assumption = assumption_sensitivity(losses["total_loss"], 0.99)
     save_table(assumption, outputs / "assumption_sensitivity_matrix.csv")
 
-    corrected_df, correction_multiplier = residual_var_correction(backtest_df)
-    envelope = conservative_envelope(var_table)
-    false_safe = false_safe_metrics(backtest_df, envelope)
-    ablation = build_specialty_ablation(backtest_df, corrected_df, envelope)
-    challengers = challenger_selection(backtest_df, corrected_df, envelope, false_safe)
+    corrected_df, correction_multiplier, envelope, challengers = evaluate_challengers(losses, backtest_df)
+    test = corrected_df.loc[corrected_df["split"].eq("test")]
+    false_safe = false_safe_metrics(test, envelope)
+    ablation = build_specialty_ablation(test, test, envelope)
+    ablation["split"] = "test"
+    ablation["observations"] = len(test)
     save_table(corrected_df, outputs / "corrected_backtesting_exceptions.csv")
     save_table(ablation, outputs / "specialty_ablation_table.csv")
     save_table(pd.DataFrame([{**false_safe, "correction_multiplier": correction_multiplier, "conservative_envelope": envelope}]), outputs / "false_safe_metrics.csv")
     save_table(challengers, outputs / "challenger_model_selection.csv")
 
-    release_status, reasons = decide_release(backtest_summary, false_safe["false_safe_rate"], required_reports_found=15)
-    findings = pd.DataFrame([
-        {"finding_id": "F-001", "severity": "Medium" if release_status != "PASS" else "Low", "finding": r, "recommended_action": "Review threshold, assumptions, and compensating controls"}
-        for r in reasons
-    ])
-    save_table(findings, outputs / "model_risk_findings.csv")
-    write_json(outputs / "release_decision.json", {"release_status": release_status, "reasons": reasons})
-
+    selected = challengers.loc[challengers.selected, "candidate"].item()
+    exceptions = {
+        "vanilla_historical_var": test["exception"],
+        "residual_corrected_var": test["corrected_exception"],
+        "conservative_tail_envelope": test["total_loss"] > envelope,
+    }[selected]
+    selected_summary = {"kupiec_" + k: v for k, v in kupiec_pof(exceptions, 0.01).items()}
+    selected_false_safe = float((test["exception"] & exceptions).mean())
     context = {
         "data_source": source_mode,
         "mortgage_source": mortgage_source_mode,
         "historical_var_99": hist99,
         "historical_es_99": es99,
         "stressed_var_99": stressed["stressed_var"],
-        "release_status": release_status,
+        "selected_candidate": selected,
+        "test_days": int(len(test)),
     }
     generate_reports(root, context)
     generate_enhancement_reports(root)
-    manifest, manifest_meta = build_reproducibility_manifest(root)
-    save_table(manifest, outputs / "reproducibility_manifest.csv")
-    write_json(outputs / "reproducibility_metadata.json", manifest_meta)
-    generate_reproducibility_report(root)
+    required = (
+        "market_data_validation_report", "risk_factor_methodology", "model_validation_memo",
+        "challenger_model_selection_report", "backtesting_exception_attribution_report",
+        "model_inventory", "regulatory_mapping_memo", "specialty_contribution_report",
+    )
+    report_count = sum(path.is_file() and path.stat().st_size > 0
+                       for path in (reports / f"{name}.md" for name in required))
+    release_status, reasons = decide_release(selected_summary, selected_false_safe, report_count)
+    context["release_status"] = release_status
+    findings = pd.DataFrame([
+        {"finding_id": "F-001", "severity": "Medium" if release_status != "PASS" else "Low", "finding": r, "recommended_action": "Review threshold, assumptions, and compensating controls"}
+        for r in reasons
+    ])
+    save_table(findings, outputs / "model_risk_findings.csv")
+    write_json(outputs / "release_decision.json", {
+        "release_status": release_status, "reasons": reasons, "split": "test",
+        "candidate": selected, **selected_summary, "false_safe_rate": selected_false_safe,
+        "required_reports_found": report_count,
+    })
+
+    generate_decision_reports(root, context)
     write_json(outputs / "run_summary.json", {
         **context,
         "n_risk_factor_days": int(len(panel)),
         "n_corporate_bonds": int(len(positions)),
         "n_mortgage_loans": int(len(mortgage_pool)),
-        "kupiec_exception_rate": float(backtest_summary.get("kupiec_exception_rate", 0.0)),
-        "false_safe_rate": false_safe["false_safe_rate"],
+        "kupiec_exception_rate": selected_summary["kupiec_exception_rate"],
+        "baseline_full_period_exception_rate": backtest_summary["kupiec_exception_rate"],
+        "false_safe_rate": selected_false_safe,
+        "envelope_false_safe_rate": false_safe["false_safe_rate"],
         "traffic_light": traffic_light.get("traffic_light", "unknown"),
         "traffic_light_exceptions": int(traffic_light.get("exceptions", 0)),
         "pnl_attribution_status": pnl_summary.get("pla_proxy_status", "unknown"),
@@ -171,6 +195,10 @@ def run_pipeline(root: str | Path | None = None) -> dict:
         "model_inventory_rows": int(len(pd.read_csv(outputs / "model_inventory.csv"))) if (outputs / "model_inventory.csv").exists() else 0,
         "public_source_catalog_rows": int(len(pd.read_csv(outputs / "public_data_source_catalog.csv"))) if (outputs / "public_data_source_catalog.csv").exists() else 0,
     })
+    manifest, manifest_meta = build_reproducibility_manifest(root)
+    save_table(manifest, outputs / "reproducibility_manifest.csv")
+    write_json(outputs / "reproducibility_metadata.json", manifest_meta)
+    generate_reproducibility_report(root)
     return {"root": str(root), "release_status": release_status, "run_summary": str(outputs / "run_summary.json")}
 
 

@@ -20,11 +20,9 @@ from fimrf.backtesting.tests import rolling_var_backtest
 from fimrf.model_development.backtesting_enhancements import traffic_light_backtest, var_stability_diagnostics
 from fimrf.model_development.pnl_attribution_proxy import pnl_attribution_proxy
 from fimrf.model_development.frtb_inspired_diagnostics import frtb_inspired_diagnostics
-from fimrf.model_development.challenger_selection import challenger_selection
+from fimrf.model_development.challenger_selection import evaluate_challengers
 from fimrf.model_development.reverse_stress import reverse_stress_diagnostics
 from fimrf.risk_models.stress_testing import run_stress_scenarios
-from fimrf.specialty.residual_var_correction import residual_var_correction
-from fimrf.specialty.conservative_risk_envelope import conservative_envelope, false_safe_metrics
 
 
 def main() -> dict:
@@ -38,7 +36,7 @@ def main() -> dict:
     spread_checks, _ = validate_time_series(spreads, "small_spreads")
     panel = merge_risk_factors(build_curve_factors(rates), build_credit_spread_factors(spreads))
     positions = generate_corporate_bonds(n=40, seed=79)
-    sens = compute_sensitivities(positions, rates, spreads)
+    sens = compute_sensitivities(positions, rates[rates.date < panel.date.min()], spreads[spreads.date < panel.date.min()])
     cashflows, tranche_summary = build_tranche_cashflows(mortgage, months=24)
     losses = corporate_daily_losses(sens, panel).merge(securitized_daily_losses(panel, tranche_summary), on="date", how="inner")
     losses["total_loss"] = losses["rates_loss"] + losses["corporate_credit_loss"] + losses["securitized_proxy_loss"]
@@ -46,18 +44,13 @@ def main() -> dict:
     es99 = expected_shortfall(losses["total_loss"], 0.99)
     backtest, summary = rolling_var_backtest(losses, "total_loss", window=125, confidence=0.99)
     traffic = traffic_light_backtest(backtest, evaluation_days=min(125, len(backtest)))
-    corrected, multiplier = residual_var_correction(backtest)
+    corrected, multiplier, _, challengers = evaluate_challengers(losses, backtest, window=125)
+    test = corrected[corrected["split"].eq("test")]
     stability = var_stability_diagnostics(losses)
     pnl_attr, pnl_summary = pnl_attribution_proxy(losses, residual_scale=0.018, seed=77)
     frtb_diag = frtb_inspired_diagnostics(losses)
     stress_losses = run_stress_scenarios(sens, tranche_summary)
     reverse_stress = reverse_stress_diagnostics(stress_losses, var99, es99)
-    # Reuse a compact envelope table for small-data challenger selection.
-    var_table = pd.DataFrame([{"historical_var_99": var99, "historical_es_99": es99, "stressed_var_99": var99 * 1.15}])
-    envelope = conservative_envelope(var_table)
-    false_safe = false_safe_metrics(backtest, envelope)
-    challengers = challenger_selection(backtest, corrected, envelope, false_safe)
-
     validation = pd.DataFrame([{
         "validation_scope": "small_data_smoke",
         "rates_rows": len(rates),
@@ -71,7 +64,9 @@ def main() -> dict:
         "exception_rate": summary.get("kupiec_exception_rate", 0.0),
         "traffic_light": traffic.get("traffic_light"),
         "residual_multiplier": multiplier,
-        "corrected_exception_rate": float(corrected["corrected_exception"].mean()) if not corrected.empty else 0.0,
+        "test_rows": len(test),
+        "test_baseline_exception_rate": float(test["exception"].mean()),
+        "corrected_exception_rate": float(test["corrected_exception"].mean()),
         "pnl_attribution_status": pnl_summary.get("pla_proxy_status", "unknown"),
         "pnl_actual_hypothetical_corr": pnl_summary.get("actual_hypothetical_corr", 0.0),
         "frtb_diag_rows": len(frtb_diag),

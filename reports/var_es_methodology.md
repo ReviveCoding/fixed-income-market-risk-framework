@@ -6,7 +6,7 @@ Historical simulation VaR, Monte Carlo VaR, Student-t VaR, Expected Shortfall, 1
 
 ## Headline validation-run results
 
-Historical 99% VaR: 3,390,744.45; Historical 99% ES: 4,461,286.46; stressed VaR: 5,011,375.22.
+Historical 99% VaR: 3,542,252.55; Historical 99% ES: 4,653,114.87; stressed VaR: 5,226,356.99.
 
 ## Boundary
 

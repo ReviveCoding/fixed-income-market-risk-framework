@@ -2,10 +2,16 @@
 
 from pathlib import Path
 import json
+import sys
 import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from fimrf.risk_models.var import stressed_var
+from fimrf.specialty.residual_var_correction import fit_correction
+from fimrf.specialty.market_health_timestep import assign_market_health_timestep
+
 OUTPUTS = ROOT / "outputs"
 REPORTS = ROOT / "reports"
 OUTPUTS.mkdir(exist_ok=True)
@@ -31,23 +37,17 @@ def read_inputs() -> pd.DataFrame:
     pnl = pd.read_csv(pnl_path, parse_dates=["date"])
     bt = pd.read_csv(bt_path, parse_dates=["date"])
 
-    cols = ["date", "var_99"]
-    if "exception" in bt.columns:
-        cols.append("exception")
-
-    df = pnl.merge(bt[cols], on="date", how="left")
-    df = df.sort_values("date").reset_index(drop=True)
-
-    if "var_99" not in df or df["var_99"].isna().all():
-        losses = df["total_loss"].abs()
-        df["var_99"] = losses.rolling(250, min_periods=60).quantile(0.99).bfill()
-
-    df["exception"] = df.get("exception", False).fillna(False).astype(bool)
+    df = assign_market_health_timestep(pnl).merge(
+        bt[["date", "var_99"]], on="date", how="left", validate="one_to_one"
+    ).sort_values("date").reset_index(drop=True)
+    if df["var_99"].isna().all():
+        df["var_99"] = df["total_loss"].shift(1).rolling(250).quantile(0.99)
+    df["exception"] = df["total_loss"] > df["var_99"]
     return df
 
 
 def build_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
-    x = df.copy()
+    x = df.sort_values("date").copy()
 
     total_abs_components = (
         x.get("rates_loss", 0).abs()
@@ -68,9 +68,11 @@ def build_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
 
     state = x.get("market_health_state", pd.Series("normal", index=x.index)).astype(str).str.lower()
     x["state_elevated"] = state.str.contains("elevated|stress").astype(float)
+    # At close t, the baseline for t+1 uses losses through t only.
+    # The operations simulation monitors absolute moves, unlike the signed backtest.
+    x["target_date"] = x["date"].shift(-1)
+    x["var_99"] = x["var_99"].shift(-1)
     x["log_var_99"] = np.log1p(x["var_99"].clip(lower=0))
-
-    # Risk number on date t is evaluated against next observed loss.
     x["next_day_loss"] = x["total_loss"].abs().shift(-1)
     x["target_multiplier"] = (x["next_day_loss"] / x["var_99"]).replace([np.inf, -np.inf], np.nan)
     x["target_multiplier"] = x["target_multiplier"].clip(lower=1.0, upper=1.80)
@@ -104,7 +106,8 @@ def chronological_split(n: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     train_end = max(int(n * 0.60), 10)
     valid_end = max(int(n * 0.80), train_end + 1)
     idx = np.arange(n)
-    return idx[:train_end], idx[train_end:valid_end], idx[valid_end:]
+    # Exclude each boundary origin so the last included target strictly precedes the next origin.
+    return idx[:train_end - 1], idx[train_end:valid_end - 1], idx[valid_end:]
 
 
 def fit_ridge(X: np.ndarray, y: np.ndarray, alpha: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -154,6 +157,21 @@ def evaluate_policy(loss: pd.Series, risk_number: pd.Series, base_var: pd.Series
     }
 
 
+def compare_policies(frame: pd.DataFrame, policy_cols: dict[str, str]) -> pd.DataFrame:
+    rows = []
+    for name, col in policy_cols.items():
+        metrics = evaluate_policy(frame["next_day_loss"], frame[col], frame["var_99"])
+        if not len(frame) or metrics["observations"] != len(frame):
+            raise ValueError("All policies must cover the same nonempty dates")
+        rows.append({"policy": name, **metrics})
+    table = pd.DataFrame(rows)
+    table["review_efficiency_score"] = (
+        table["exception_rate"] * 10 + table["avg_overconservatism"].clip(lower=0)
+        + table["review_burden_amber_red"] / len(frame)
+    )
+    return table
+
+
 def main() -> None:
     df0 = read_inputs()
     df, features = build_features(df0)
@@ -185,13 +203,14 @@ def main() -> None:
     df["vanilla_exception_next_day"] = df["next_day_loss"] > df["var_99"]
     df["trained_exception_next_day"] = df["next_day_loss"] > df["trained_overlay_var_99"]
 
-    df["split"] = "train"
+    df["split"] = "purged"
+    df.loc[train_idx, "split"] = "train"
     df.loc[valid_idx, "split"] = "validation"
     df.loc[test_idx, "split"] = "test"
 
     eval_rows = []
-    for split_name in ["train", "validation", "test", "all"]:
-        part = df if split_name == "all" else df[df["split"] == split_name]
+    for split_name in ["train", "validation", "test"]:
+        part = df[df["split"] == split_name]
         if part.empty:
             continue
 
@@ -203,28 +222,15 @@ def main() -> None:
 
     eval_df = pd.DataFrame(eval_rows)
 
-    var_es_path = OUTPUTS / "var_es_by_portfolio.csv"
-    if var_es_path.exists():
-        ve = pd.read_csv(var_es_path)
-        stressed_const = float(ve["stressed_var_99"].iloc[0]) if "stressed_var_99" in ve.columns else float(df["var_99"].quantile(0.99))
-    else:
-        stressed_const = float(df["var_99"].quantile(0.99))
-
-    corrected_path = OUTPUTS / "corrected_backtesting_exceptions.csv"
-    corrected = None
-    if corrected_path.exists():
-        cdf = pd.read_csv(corrected_path, parse_dates=["date"])
-        if "corrected_var_99" in cdf.columns:
-            corrected = cdf[["date", "corrected_var_99"]]
-
-    ops = df.copy()
-
-    if corrected is not None:
-        ops = ops.merge(corrected, on="date", how="left")
-    else:
-        ops["corrected_var_99"] = np.nan
-
-    ops["corrected_var_99"] = ops["corrected_var_99"].fillna(ops["var_99"] * 1.25)
+    # Neither the full-sample stress table nor the signed-loss backtest is a
+    # calibration source for this next-day absolute-move simulation.
+    train = df.iloc[train_idx]
+    stress_history = df0.loc[df0.date <= train.target_date.max()].copy()
+    stress_history["total_loss"] = stress_history["total_loss"].abs()
+    stressed_const = stressed_var(stress_history)["stressed_var"]
+    multiplier = fit_correction(train.assign(total_loss=train.next_day_loss))
+    ops = df.loc[df.split.isin(["validation", "test"])].copy()
+    ops["corrected_var_99"] = ops["var_99"] * multiplier
     ops["stress_gate_var_99"] = np.maximum(ops["var_99"], stressed_const * 0.50)
 
     ops["conservative_envelope_var_99"] = np.maximum.reduce([
@@ -247,18 +253,16 @@ def main() -> None:
         "hybrid_operations_policy": "hybrid_operations_var_99",
     }
 
-    policy_rows = []
-    for policy, col in policy_cols.items():
-        policy_rows.append({"policy": policy, **evaluate_policy(ops["next_day_loss"], ops[col], ops["var_99"])})
-
-    policy_df = pd.DataFrame(policy_rows)
-    policy_df["review_efficiency_score"] = (
-        policy_df["exception_rate"].fillna(1) * 10
-        + policy_df["avg_overconservatism"].fillna(0).clip(lower=0)
-        + policy_df["review_burden_amber_red"].fillna(0) / max(len(ops), 1)
-    )
-
-    selected_policy = policy_df.sort_values(["exception_rate", "review_efficiency_score"]).iloc[0]["policy"]
+    validation = compare_policies(ops.loc[ops.split.eq("validation")], policy_cols)
+    # Keep the simpler vanilla baseline on exact validation ties.
+    selected_policy = validation.assign(challenger=validation.policy.ne("vanilla_var")).sort_values(
+        ["exception_rate", "review_efficiency_score", "challenger", "policy"]
+    ).iloc[0]["policy"]
+    ops = ops.loc[ops.split.eq("test")].copy()
+    policy_df = compare_policies(ops, policy_cols)
+    policy_df["selected_on_validation"] = policy_df.policy.eq(selected_policy)
+    policy_df["split"] = "test"
+    validation.to_csv(OUTPUTS / "risk_limit_policy_validation.csv", index=False)
 
     ops["selected_policy"] = selected_policy
     ops["selected_policy_var_99"] = ops[policy_cols[selected_policy]]
@@ -289,13 +293,18 @@ def main() -> None:
         "feature_std": {f: float(v) for f, v in zip(features, std)},
         "prediction_clip": [1.0, 1.8],
         "selected_operations_policy": str(selected_policy),
+        "residual_multiplier": multiplier,
+        "stress_threshold": stressed_const,
+        "training_last_outcome": str(train.target_date.max().date()),
+        "validation_last_outcome": str(df.loc[valid_idx, "target_date"].max().date()),
+        "test_first_origin": str(ops.date.min().date()),
         "claim_boundary": "trained on local public-compatible/synthetic portfolio outputs; not a production bank model",
     }
 
     MODEL_JSON.write_text(json.dumps(model_payload, indent=2), encoding="utf-8")
 
     pred_cols = [
-        "date",
+        "date", "target_date",
         "split",
         "var_99",
         "next_day_loss",
@@ -310,7 +319,7 @@ def main() -> None:
     eval_df.to_csv(EVAL_CSV, index=False)
 
     ops_cols = [
-        "date",
+        "date", "target_date", "split",
         "selected_policy",
         "selected_policy_var_99",
         "next_day_loss",
@@ -332,6 +341,7 @@ def main() -> None:
     summary = pd.DataFrame([
         {"metric": "training_rows", "value": len(train_idx)},
         {"metric": "validation_rows", "value": len(valid_idx)},
+        {"metric": "purged_rows", "value": int(df.split.eq("purged").sum())},
         {"metric": "test_rows", "value": len(test_idx)},
         {"metric": "selected_alpha", "value": alpha},
         {"metric": "selected_operations_policy", "value": selected_policy},
@@ -387,7 +397,13 @@ Simulate a daily market-risk operating workflow using generated VaR, residual-co
 
 **{selected_policy}**
 
-## Policy comparison
+## Validation ranking
+
+The simulation compares absolute next-day moves to limits. Calibration uses training outcomes. The policy and ridge penalty are frozen after validation. Exact ties favor vanilla VaR. One boundary origin is purged at each split. Actions are logged after the target date loss is observed.
+
+{validation.to_markdown(index=False)}
+
+## Test comparison
 
 {policy_df.to_markdown(index=False)}
 

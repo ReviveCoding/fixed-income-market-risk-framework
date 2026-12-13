@@ -160,8 +160,20 @@ docker run --rm fimrf
 
 Boundary: this is an offline/public-data-compatible framework with deterministic cached samples and synthetic fallback data. It does not use JPMC data, desk P&L, Bloomberg/TRACE/WRDS marks, or production securitized-products assumptions.
 
-## Latest validated results
+## Chronological evaluation
 
-This project includes a local/offline fixed-income market-risk model development workflow with public-compatible Treasury/OAS samples, synthetic corporate-credit portfolios, Freddie Mac CRT-enhanced local mortgage proxy validation, VaR/ES, stressed VaR, rolling backtesting, P&L attribution proxy, FRTB-inspired diagnostics, reverse stress testing, trained VaR overlay, daily risk operations simulation, and function/performance evaluation reports.
+The bundled run uses cached market samples, 240 synthetic corporate bonds and 800 mortgage proxies. The separate Freddie Mac disclosure build report is historical. Backtest sensitivities use opening marks. Market states use prior volatility and past quantiles, with an explicit warm-up. Full-period risk summaries are descriptive.
 
-In the simulated local operations experiment, selected residual-corrected VaR reduced simulated exception rate from 2.94% to 0.93%, false-safe days from 19 to 6, and RED/AMBER review burden from 39 to 9 days under explicit public-data/synthetic-portfolio boundaries.
+The signed-loss backtest fits the correction and envelope on the first 60% of eligible dates, selects a candidate on the next 20% and gates that candidate on the last 20%. The separate operations simulation monitors absolute next-day moves and drops one boundary origin at each split. Ridge calibration uses training rows, and validation selects the penalty and operating policy.
+
+Vanilla VaR and the stress gate tied on the validation score. The simpler vanilla policy was retained. All six policies recorded zero breaches over the 130 test days. This sample cannot demonstrate a reduction in exceptions or review burden.
+
+Run these commands in order to refresh the comparison from the cached data.
+
+```bash
+python scripts/run_pipeline.py
+python scripts/run_small_data_validation.py
+python scripts/train_var_overlay_and_ops.py
+python scripts/generate_function_performance_evaluation.py
+python scripts/generate_resume_baseline_contribution_report.py
+```
