@@ -184,4 +184,6 @@ python scripts/generate_function_performance_evaluation.py
 python scripts/generate_resume_baseline_contribution_report.py
 ```
 
-[Technical report](TECHNICAL_REPORT.md)
+## Technical report
+
+[PDF](TECHNICAL_REPORT.pdf) · [LaTeX source](TECHNICAL_REPORT.tex) · [Short report](TECHNICAL_REPORT.md)

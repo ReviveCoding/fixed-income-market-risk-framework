@@ -1,0 +1,187 @@
+% Build with pdfLaTeX. All tables and references are embedded.
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,mathpazo}
+\usepackage[scaled=.92]{helvet}
+\usepackage{courier,geometry,booktabs,tabularx,xcolor,graphicx,hyperref}
+\geometry{top=1.08in,bottom=1.02in,left=1.04in,right=1.04in,headheight=16pt,headsep=23pt,footskip=34pt}
+\definecolor{Ink}{HTML}{162F46}
+\definecolor{Teal}{HTML}{006E68}
+\definecolor{Mist}{HTML}{EDF5F3}
+\definecolor{Muted}{HTML}{455D6A}
+\hypersetup{pdftitle={Exception frequency and clustering in fixed-income risk backtests},pdfauthor={Jinwoo Bae},colorlinks=true,urlcolor=Teal,linkcolor=Teal,pdfdisplaydoctitle=true}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\renewcommand{\arraystretch}{1.28}
+\setlength{\tabcolsep}{4.5pt}
+\raggedbottom
+\setlength{\emergencystretch}{3em}
+\newcommand{\sub}[1]{\par\medskip{\large\bfseries\sffamily\color{Ink}#1\par}\nobreak}
+\newcommand{\kicker}[1]{{\sffamily\bfseries\small\color{Teal}#1\par}\nobreak}
+\newcommand{\chaptertitle}[2]{\newpage\pdfbookmark[0]{#2}{part\thepage}\kicker{#1}\vspace{1pt}{\raggedright\color{Ink}\sffamily\fontsize{21}{24}\selectfont\bfseries #2\par}\vspace{5pt}}
+\newcommand{\mathline}[1]{\par\begingroup
+\setlength{\fboxsep}{9pt}\sbox0{$\displaystyle #1$}
+\colorbox{Mist}{\makebox[\dimexpr\linewidth-2\fboxsep\relax][c]{\color{Ink}\ifdim\wd0>.92\linewidth\resizebox{.92\linewidth}{!}{\usebox0}\else\usebox0\fi}}\par\endgroup}
+\newcommand{\entry}[2]{\par\noindent\hangindent=2.7em\hangafter=1\makebox[2.7em][l]{\textsf{\bfseries\color{Muted}#1}}#2\par}
+\makeatletter
+\def\ps@research{\def\@oddhead{\hbox to\textwidth{\color{Teal}\rule{15pt}{3pt}\hspace{7pt}\small\sffamily\bfseries RESEARCH\hfill\color{Muted}\footnotesize fixed-income-market-risk-framework}}
+\def\@oddfoot{\hbox to\textwidth{\sffamily\footnotesize\color{Muted}Jinwoo Bae\hfill Technical report\quad\textcolor{Teal}{\bfseries\thepage}}}
+\let\@evenhead\@oddhead\let\@evenfoot\@oddfoot}
+\makeatother
+\pagestyle{research}
+\begin{document}
+\color{Ink}
+\linespread{1.075}\selectfont
+
+
+\pdfbookmark[0]{Exception frequency and clustering in fixed-income risk backtests}{opening}
+
+\kicker{01\quad RESEARCH QUESTION}
+
+{\raggedright\fontsize{25}{28}\selectfont\sffamily\bfseries Exception frequency and clustering in fixed-income risk backtests\par}
+
+{\small\sffamily Jinwoo Bae\quad\textcolor{Muted}{25 December 2026}\par}
+
+\textcolor{Teal}{\rule{\linewidth}{.9pt}}
+
+A rolling 99\% value-at-risk forecast can miss its target in two ways. Losses may exceed the bound too often, or exceedances may arrive together. The backtest examines frequency and dependence separately for an offline portfolio of corporate-credit and securitized-product proxies.
+
+\sub{Main finding}
+
+One transition connects two exceptions. Given only ten starting exceptions, reallocating a single adjacency changes the estimate of next-day risk by ten percentage points.
+
+\sub{Forecast and data conventions}
+
+Use the previous 250 days to form a bound and compare the next signed loss with it. Let $I_t$ equal one when loss exceeds the forecast. The Kupiec statistic compares the observed exception fraction with 0.01. The Christoffersen independence test compares next-day exception probabilities after an exception and after an ordinary day.
+
+The signed-loss correction uses the first 60\% of eligible dates for fitting, 20\% for selection and the last 20\% for gating. The operations simulation uses absolute next-day moves and removes a boundary origin at each split. Combining those exception counts would mix targets.
+
+\medskip
+
+\par\begingroup\sffamily\footnotesize\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.36\dimexpr\linewidth-18pt\relax}>{\raggedright\arraybackslash}p{0.4\dimexpr\linewidth-18pt\relax}>{\raggedright\arraybackslash}p{0.24\dimexpr\linewidth-18pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Comparison & \bfseries\color{Teal} Endpoint & \bfseries\color{Teal} Study scope \\
+\midrule
+Rolling 99\% risk forecast & Exceedance rate and serial dependence & Offline proxies \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+\vfill{\small\sffamily\color{Muted}Source revision\quad\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/tree/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20}{\texttt{ba2ef3b63635}}\hfill Recorded evidence \enspace 2\quad Analysis \enspace 3\quad Audit \enspace 4\par}
+
+\normalsize
+
+\chaptertitle{02\quad EVIDENCE}{Experimental record}
+
+\begingroup 
+
+\sub{Backtest arithmetic}
+
+\par\begingroup\sffamily\small\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.41245\dimexpr\linewidth-18pt\relax}>{\raggedright\arraybackslash}p{0.31991\dimexpr\linewidth-18pt\relax}>{\raggedright\arraybackslash}p{0.26764\dimexpr\linewidth-18pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Previous day & \bfseries\color{Teal} Next day below or at limit & \bfseries\color{Teal} Next day above limit \\
+\midrule
+Below or at limit & 629 & 9 \\
+Above limit & 9 & 1 \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+The series has 649 observations and 648 transitions. Ten exceptions imply 1.541\% observed frequency versus 6.49 expected exceptions under nominal coverage. The frequency test gives $p=0.200$. Conditional frequencies are 9/638 and 1/10. The independence test gives $p=0.138$. Only ten transitions start after an exception, so a single consecutive pair materially changes the latter estimate. Neither test rejects at 5\%, and neither establishes tail-loss severity.
+
+\sub{Numerical check}
+
+\mathline{629+9+9+1=648,\qquad 10/649\approx0.01541}
+
+The first day contributes to the rate. It can start a transition but has no preceding state. The last day can end a transition but has no successor. This distinction accounts for the denominator difference.
+
+\endgroup
+
+\chaptertitle{03\quad ANALYSIS}{How a single adjacent exception affects the test}
+
+Let $n_{ij}$ count transitions from indicator $i$ to $j$. Conditional on the initial indicator, let $p_i$ be the chance of an exception after $i$. The null constrains both transition rows to use the same probability. Frequency calibration imposes a separate restriction on the overall rate.
+
+\sub{Proposition}
+
+The conditional likelihood ratio for independence is the deviance between the row estimates and the pooled estimate, using 648 transitions.
+
+\mathline{LR=2\sum_{i,j=0}^1 n_{ij}\log\frac{n_{ij}n}{n_{i+}n_{+j}},\qquad n=\sum_{ij}n_{ij}.}
+
+\textbf{Derivation.} The contribution of row $i$ to log likelihood is $n_{i1}\log p_i+n_{i0}\log(1-p_i)$. Differentiation gives $p_i=n_{i1}/n_{i+}$ with boundary solutions allowed. Pooling rows gives $p=n_{+1}/n$. Substitute the two fits and use the limit $0\log 0=0$. The recorded table gives an LR near 2.2.
+
+\sub{Sensitivity to assumptions}
+
+\par\begingroup\sffamily\small\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\dimexpr\linewidth-18pt\relax}>{\raggedright\arraybackslash}p{0.32\dimexpr\linewidth-18pt\relax}>{\raggedright\arraybackslash}p{0.34\dimexpr\linewidth-18pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Adjacent pairs & \bfseries\color{Teal} After ordinary, \% & \bfseries\color{Teal} After exception, \% \\
+\midrule
+0 & 1.567398 & 0 \\
+1 & 1.410658 & 10 \\
+2 & 1.253918 & 20 \\
+3 & 1.097179 & 30 \\
+4 & 0.940439 & 40 \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+Holding both margins at ten exceptions forces the off-diagonal counts to equal ten minus the adjacency count. Only the row with one pair is observed. The likelihood-ratio approximation has limited resolution with such a small second row.
+
+\chaptertitle{04\quad VERIFICATION}{Forecast origin and dependence over time}
+
+\kicker{Audit unit\quad trading day}
+
+Sort by trading date and create indicators before lagging. Count the first observation for frequency but exclude it as a next-day event in the transition table. Record whether missing dates split the series. Recompute the nominal likelihood with probability 0.01 and all 649 observations.
+
+\sub{Statistical considerations}
+
+At an origin $t$, information consists of records whose availability time is no later than $t$. A label with horizon $h$ can enter fitting only once its outcome has matured. If successive evaluation intervals overlap, even independently generated daily innovations can enter several losses.
+
+For a scalar sequence of paired differences with stationary autocovariance $\gamma_k$, expansion of the variance of a sum gives
+
+\mathline{\operatorname{Var}(\bar D)=\frac1T\left[\gamma_0+2\sum_{k=1}^{T-1}(1-k/T)\gamma_k\right].}
+
+Exactly $T-k$ ordered forward pairs are separated by lag $k$. Their reverse pairs give the factor of two. Treating observations as independent drops all lag terms. Positive serial correlation can therefore produce overly narrow uncertainty estimates.
+
+Choose temporal blocks to preserve the dependence relevant to the outcome. Carry both alternatives through the same block boundaries and recompute the endpoint. A short time span leaves few distinct histories. Compare block choices descriptively when the data cannot support a precise long-run variance estimate.
+
+\sub{Reproduction and scope}
+
+Run {\small\texttt{python scripts/\allowbreak{}run\_pipeline.py}} and reconcile the exception log with the four transition counts. Inspect stress losses separately from exceedance frequency. Record the input mode because the pipeline supports cached data and a synthetic fallback. The proxy portfolios and sample results cannot establish calibration on a live trading book.
+
+\chaptertitle{05\quad SOURCES}{Evidence and references}
+
+\sub{fixed-income-market-risk-framework}
+
+{\small\sffamily\color{Muted}The repository links below identify the evidence revision. The additional calculations on pages 2 and 3 use the stated inputs and assumptions.\par}
+
+\begingroup\small\raggedright
+
+\entry{R1}{\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/blob/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20/README.md}{Project documentation}}
+
+\entry{R2}{\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/blob/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20/outputs/kupiec_christoffersen_results.csv}{outputs/\allowbreak{}kupiec\_\allowbreak{}christoffersen\_\allowbreak{}results.csv}}
+
+\entry{R3}{\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/blob/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20/reports/model_validation_memo.md}{reports/\allowbreak{}model\_\allowbreak{}validation\_\allowbreak{}memo.md}}
+
+\entry{R4}{\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/blob/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20/outputs/backtesting_exceptions.csv}{outputs/\allowbreak{}backtesting\_\allowbreak{}exceptions.csv}}
+
+\endgroup
+
+\sub{Methods and data}
+
+The coverage likelihood follows Kupiec [M1]. The transition likelihood follows the independence component of Christoffersen [M2]. Comparative forecast evaluation [M3] provides a separate basis for studying serially dependent loss differences.
+
+\begingroup\small\raggedright
+
+\entry{M1}{\href{https://fraser.stlouisfed.org/files/docs/publications/bog_feds/feds_1995-024.pdf}{P. Kupiec (1995). Techniques for Verifying the Accuracy of Risk Measurement Models. Federal Reserve, FEDS 95-24.}}
+
+\entry{M2}{\href{https://doi.org/10.2307/2527341}{P. Christoffersen (1998). Evaluating Interval Forecasts. International Economic Review. 10.2307/2527341}}
+
+\entry{M3}{\href{https://doi.org/10.1080/07350015.1995.10524599}{F. Diebold and R. Mariano (1995). Comparing Predictive Accuracy. JBES. 10.1080/07350015.1995.10524599}}
+
+\endgroup
+
+\vfill\textcolor{Teal}{\rule{\linewidth}{.5pt}}
+
+{\small\sffamily\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework}{ReviveCoding / fixed-income-market-risk-framework}\par}
+
+\end{document}
