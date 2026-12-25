@@ -177,3 +177,5 @@ python scripts/train_var_overlay_and_ops.py
 python scripts/generate_function_performance_evaluation.py
 python scripts/generate_resume_baseline_contribution_report.py
 ```
+
+[Technical report](TECHNICAL_REPORT.md)
