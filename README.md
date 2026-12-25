@@ -4,6 +4,12 @@ Corporate Credit, Securitized-Products Proxy, VaR/ES, Stress Testing, Backtestin
 
 This repository is an offline, local-runnable framework for fixed-income market-risk model development. It uses public-data-compatible loaders, cached/sample-compatible interfaces, and deterministic synthetic fallbacks so the full pipeline can run without proprietary data or internet access.
 
+## Fitted VaR overlay
+
+The release contains the twelve regression coefficients, training means and scales, intercept and clipping limits for the fitted next-day multiplier.
+
+[trained_var_overlay_model.json](https://github.com/ReviveCoding/fixed-income-market-risk-framework/releases/download/weights-overlay-v1/trained_var_overlay_model.json) · [Inference and evaluation](WEIGHTS.md) · [Release notes and checksums](https://github.com/ReviveCoding/fixed-income-market-risk-framework/releases/tag/weights-overlay-v1)
+
 ## Claim boundary
 
 This is a non-production portfolio framework. It does **not** use J.P. Morgan data, proprietary bank portfolios, trading-desk positions, Bloomberg/TRACE subscription data, or production securitized-products models. Outputs are regulatory-style and FRTB-inspired review artifacts, not regulatory capital certification.
