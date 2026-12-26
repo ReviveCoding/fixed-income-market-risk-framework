@@ -16,27 +16,33 @@
 \setlength{\tabcolsep}{4.5pt}
 \raggedbottom
 \setlength{\emergencystretch}{3em}
-\newcommand{\sub}[1]{\par\medskip{\large\bfseries\sffamily\color{Ink}#1\par}\nobreak}
+\newcommand{\sub}[1]{\subsection{#1}}
 \newcommand{\kicker}[1]{{\sffamily\bfseries\small\color{Teal}#1\par}\nobreak}
-\newcommand{\chaptertitle}[2]{\newpage\pdfbookmark[0]{#2}{part\thepage}\kicker{#1}\vspace{1pt}{\raggedright\color{Ink}\sffamily\fontsize{21}{24}\selectfont\bfseries #2\par}\vspace{5pt}}
+
 \newcommand{\mathline}[1]{\par\begingroup
 \setlength{\fboxsep}{9pt}\sbox0{$\displaystyle #1$}
 \colorbox{Mist}{\makebox[\dimexpr\linewidth-2\fboxsep\relax][c]{\color{Ink}\ifdim\wd0>.92\linewidth\resizebox{.92\linewidth}{!}{\usebox0}\else\usebox0\fi}}\par\endgroup}
 \newcommand{\entry}[2]{\par\noindent\hangindent=2.7em\hangafter=1\makebox[2.7em][l]{\textsf{\bfseries\color{Muted}#1}}#2\par}
+\setcounter{secnumdepth}{1}
+\clubpenalty=7000\widowpenalty=7000\displaywidowpenalty=7000
 \makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{-2.6ex plus -.6ex minus -.1ex}{.7ex}{\raggedright\color{Ink}\LARGE\sffamily\bfseries}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}{-1.6ex plus -.2ex}{.2ex}{\raggedright\color{Teal}\large\sffamily\bfseries}}
 \def\ps@research{\def\@oddhead{\hbox to\textwidth{\color{Teal}\rule{15pt}{3pt}\hspace{7pt}\small\sffamily\bfseries RESEARCH\hfill\color{Muted}\footnotesize fixed-income-market-risk-framework}}
 \def\@oddfoot{\hbox to\textwidth{\sffamily\footnotesize\color{Muted}Jinwoo Bae\hfill Technical report\quad\textcolor{Teal}{\bfseries\thepage}}}
 \let\@evenhead\@oddhead\let\@evenfoot\@oddfoot}
 \makeatother
 \pagestyle{research}
 \begin{document}
+
+
 \color{Ink}
 \linespread{1.075}\selectfont
 
 
 \pdfbookmark[0]{Exception frequency and clustering in fixed-income risk backtests}{opening}
 
-\kicker{01\quad RESEARCH QUESTION}
+\kicker{RESEARCH QUESTION}
 
 {\raggedright\fontsize{25}{28}\selectfont\sffamily\bfseries Exception frequency and clustering in fixed-income risk backtests\par}
 
@@ -46,11 +52,11 @@
 
 A rolling 99\% value-at-risk forecast can miss its target in two ways. Losses may exceed the bound too often, or exceedances may arrive together. The backtest examines frequency and dependence separately for an offline portfolio of corporate-credit and securitized-product proxies.
 
-\sub{Main finding}
+\textsf{\bfseries\color{Teal}Principal finding.}\enspace
 
 One transition connects two exceptions. Given only ten starting exceptions, reallocating a single adjacency changes the estimate of next-day risk by ten percentage points.
 
-\sub{Forecast and data conventions}
+\section{Forecast and data conventions}
 
 Use the previous 250 days to form a bound and compare the next signed loss with it. Let $I_t$ equal one when loss exceeds the forecast. The Kupiec statistic compares the observed exception fraction with 0.01. The Christoffersen independence test compares next-day exception probabilities after an exception and after an ordinary day.
 
@@ -67,11 +73,47 @@ Rolling 99\% risk forecast & Exceedance rate and serial dependence & Offline pro
 \bottomrule
 \end{tabular}\par\endgroup
 
-\vfill{\small\sffamily\color{Muted}Source revision\quad\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/tree/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20}{\texttt{ba2ef3b63635}}\hfill Recorded evidence \enspace 2\quad Analysis \enspace 3\quad Audit \enspace 4\par}
+
 
 \normalsize
 
-\chaptertitle{02\quad EVIDENCE}{Experimental record}
+
+
+\section{From factor returns to a loss exception}
+
+The portfolio combines corporate-credit and securitized exposures through proxies. Treasury rate movements enter through level, slope and curvature. Investment-grade, high-yield and rating-bucket spreads supply additional shocks. Applying a common shock vector to all positions retains contemporaneous dependence. Sampling a different historical day for each issuer would remove much of that dependence.
+
+At the close of $t-1$ set $q_t$ from the previous 250 observations only. The exception indicator is $\mathbf1\{L_t>q_t\}$ for realized loss $L_t$. A 99\% forecast is informed by only 2.5 observations in the empirical upper tail. Interpolation at the quantile boundary and the convention for ties affect short-window estimates.
+
+\subsection{Tail severity with a fractional last observation}
+
+For level $\alpha$, a finite-sample expected shortfall functional is
+
+\mathline{\operatorname{ES}_{\alpha}=\min_u\left\{u+{\sum_j(L_j-u)_+\over n(1-\alpha)}\right\}.}
+
+Between observations the slope is $1-\#\{L_j>u\}/[n(1-\alpha)]$. It increases at each data point. A minimum occurs at a sample quantile where the left and right slopes straddle zero. For losses ordered from largest to smallest, write $n(1-\alpha)=k+\gamma$. At an optimum the formula averages the first $k$ losses and fraction $\gamma$ of the next with denominator $k+\gamma$. For 250 days this means two full losses and half the third. Averaging only strict exceedances changes the quantity when the quantile lands on a sample value.
+
+\subsection{Assumption checks in millions of portfolio units}
+
+\par\begingroup\sffamily\footnotesize\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.38\dimexpr\linewidth-36pt\relax}>{\raggedright\arraybackslash}p{0.13\dimexpr\linewidth-36pt\relax}>{\raggedright\arraybackslash}p{0.14\dimexpr\linewidth-36pt\relax}>{\raggedright\arraybackslash}p{0.17\dimexpr\linewidth-36pt\relax}>{\raggedright\arraybackslash}p{0.18\dimexpr\linewidth-36pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Variant & \bfseries\color{Teal} VaR & \bfseries\color{Teal} ES & \bfseries\color{Teal} ES minus VaR & \bfseries\color{Teal} Change in ES \\
+\midrule
+historical simulation & 3.542 & 4.653 & 1.111 & 0 \\
+monte carlo gaussian & 2.885 & 3.277 & 0.392 & \ensuremath{-}1.376 \\
+student t df5 & 3.277 & 4.154 & 0.877 & \ensuremath{-}0.499 \\
+ewma 0.94 rescaled & 2.335 & 3.067 & 0.732 & \ensuremath{-}1.586 \\
+10 day sqrt time & 11.202 & 14.714 & 3.513 & 10.061 \\
+delta gamma proxy uplift & 3.755 & 4.932 & 1.178 & 0.279 \\
+stressed correlation uplift & 3.967 & 5.211 & 1.244 & 0.558 \\
+high default high severity & 3.826 & 5.118 & 1.293 & 0.465 \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+The reference is historical simulation. The variants change distribution, recent volatility, horizon, valuation, correlation or securitized-product assumptions. Under independent equal-variance increments the ten-day standard deviation is $\sqrt{10}$ times the daily value. Matching quantiles by that multiplier requires a stable standardized law and comparable drift treatment.
+
+\section{Results for the specified comparison}
 
 \begingroup 
 
@@ -97,7 +139,47 @@ The first day contributes to the rate. It can start a transition but has no prec
 
 \endgroup
 
-\chaptertitle{03\quad ANALYSIS}{How a single adjacent exception affects the test}
+
+
+\section{Likelihood checks and finite resolution}
+
+\par\begingroup\sffamily\footnotesize\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.26507\dimexpr\linewidth-36pt\relax}>{\raggedright\arraybackslash}p{0.18373\dimexpr\linewidth-36pt\relax}>{\raggedright\arraybackslash}p{0.18373\dimexpr\linewidth-36pt\relax}>{\raggedright\arraybackslash}p{0.18373\dimexpr\linewidth-36pt\relax}>{\raggedright\arraybackslash}p{0.18373\dimexpr\linewidth-36pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Prior day & \bfseries\color{Teal} No exception & \bfseries\color{Teal} Exception & \bfseries\color{Teal} Transitions & \bfseries\color{Teal} Rate \\
+\midrule
+Within limit & 629 & 9 & 638 & 1.41\% \\
+Exceeded & 9 & 1 & 10 & 10.00\% \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+The log has 649 forecasts and 648 adjacent transitions. Direct comparison of each loss with its own recorded limit reproduces the exception flags. The first observation contributes to unconditional coverage and cannot serve as a next day until a preceding forecast exists.
+
+For exception count $x$, sample length $T$ and nominal rate $p_0$, maximizing the Bernoulli likelihood gives $\hat p=x/T$. The likelihood ratio statistic is
+
+\mathline{2\left[x\log{\hat p\over p_0}+(T-x)\log{1-\hat p\over1-p_0}\right].}
+
+For independence use a common transition rate of $10/648$ under the null and the two row-specific rates under the alternative. Sum twice the observed cell counts times the log fitted-to-pooled probability ratio. With just one repeated exception this diagnostic has limited power. It also conveys little information about the depth of these losses.
+
+\subsection{Why the operating simulation gives a different count}
+
+The separate challenger selection file reserves 130 validation and 130 test days. Vanilla and conservative candidates each have one exception in validation. Their complexity charges differ by 0.02 in favor of vanilla. The residual candidate has no validation exception but a 0.40 overreach proxy. The operational comparison uses a different target and cutoff from the 649 observations underlying the signed-loss backtest.
+
+\section{Uncertainty in the independent operating window}
+
+The operating summary allocates 387 training rows, 128 validation rows, two purged boundary observations and 130 test rows. These sum to 647. The separate challenger-selection artifact reports 130 validation observations. Its validation count must not be substituted for the 128-row operations validation period. Both test procedures report 130 observations, but equality of counts does not establish identical dates.
+
+For a fixed limit policy with independent daily exceptions of probability $p$, the probability of observing no exceptions on $n$ days is $(1-p)^n$. At $p=0.01$ and $n=130$ this is about 27.1\%. A test set entirely within the limit is consequently quite plausible even at nominal coverage. Exact inversion gives a one-sided 95\% upper bound for the exception probability after zero observations.
+
+\mathline{p_U=1-0.05^{1/n},\qquad p_U(130)\simeq0.02278 .}
+
+The vanilla and trained policies both record zero exceptions. The operational scorecard has zero red, zero amber and 130 green days. Those data cannot distinguish the two policies through exception frequency. They can differ in daily headroom and review cost. A larger limit reduces the frequency of escalations mechanically, so the next comparison needs the size of the limit alongside the exception flags.
+
+\subsection{Which shocks dominate the comparison?}
+
+The historical reference has expected shortfall about 1.314 times its VaR. Comparing the spread in millions instead of just the ratio keeps the currency scale of a tail error visible. For a common positive multiplier $c$, replacing every loss by $cL$ multiplies VaR and ES by $c$. This follows by replacing $u$ with $cu$ in the tail functional. The ratio is invariant, even when the simulated currency exposure has doubled. Consequently a constant ratio cannot certify a stable absolute cash requirement.
+
+\section{How a single adjacent exception affects the test}
 
 Let $n_{ij}$ count transitions from indicator $i$ to $j$. Conditional on the initial indicator, let $p_i$ be the chance of an exception after $i$. The null constrains both transition rows to use the same probability. Frequency calibration imposes a separate restriction on the overall rate.
 
@@ -126,35 +208,27 @@ The conditional likelihood ratio for independence is the deviance between the ro
 
 Holding both margins at ten exceptions forces the off-diagonal counts to equal ten minus the adjacency count. Only the row with one pair is observed. The likelihood-ratio approximation has limited resolution with such a small second row.
 
-\chaptertitle{04\quad VERIFICATION}{Forecast origin and dependence over time}
+
+
+\section{Reproducing the comparison}
 
 \kicker{Audit unit\quad trading day}
 
 Sort by trading date and create indicators before lagging. Count the first observation for frequency but exclude it as a next-day event in the transition table. Record whether missing dates split the series. Recompute the nominal likelihood with probability 0.01 and all 649 observations.
 
-\sub{Statistical considerations}
-
-At an origin $t$, information consists of records whose availability time is no later than $t$. A label with horizon $h$ can enter fitting only once its outcome has matured. If successive evaluation intervals overlap, even independently generated daily innovations can enter several losses.
-
-For a scalar sequence of paired differences with stationary autocovariance $\gamma_k$, expansion of the variance of a sum gives
-
-\mathline{\operatorname{Var}(\bar D)=\frac1T\left[\gamma_0+2\sum_{k=1}^{T-1}(1-k/T)\gamma_k\right].}
-
-Exactly $T-k$ ordered forward pairs are separated by lag $k$. Their reverse pairs give the factor of two. Treating observations as independent drops all lag terms. Positive serial correlation can therefore produce overly narrow uncertainty estimates.
-
-Choose temporal blocks to preserve the dependence relevant to the outcome. Carry both alternatives through the same block boundaries and recompute the endpoint. A short time span leaves few distinct histories. Compare block choices descriptively when the data cannot support a precise long-run variance estimate.
-
 \sub{Reproduction and scope}
 
 Run {\small\texttt{python scripts/\allowbreak{}run\_pipeline.py}} and reconcile the exception log with the four transition counts. Inspect stress losses separately from exceedance frequency. Record the input mode because the pipeline supports cached data and a synthetic fallback. The proxy portfolios and sample results cannot establish calibration on a live trading book.
 
-\chaptertitle{05\quad SOURCES}{Evidence and references}
 
-\sub{fixed-income-market-risk-framework}
 
-{\small\sffamily\color{Muted}The repository links below identify the evidence revision. The additional calculations on pages 2 and 3 use the stated inputs and assumptions.\par}
+\section{Study records and references}
+
+\subsection{Source files at the evidence revision}
 
 \begingroup\small\raggedright
+
+
 
 \entry{R1}{\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/blob/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20/README.md}{Project documentation}}
 
@@ -164,13 +238,37 @@ Run {\small\texttt{python scripts/\allowbreak{}run\_pipeline.py}} and reconcile 
 
 \entry{R4}{\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/blob/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20/outputs/backtesting_exceptions.csv}{outputs/\allowbreak{}backtesting\_\allowbreak{}exceptions.csv}}
 
+
+
+\entry{E1}{\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/blob/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20/outputs/assumption_sensitivity_matrix.csv}{outputs/\allowbreak{}assumption\_\allowbreak{}sensitivity\_\allowbreak{}matrix.csv}}
+
+\entry{E2}{\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/blob/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20/outputs/challenger_model_selection.csv}{outputs/\allowbreak{}challenger\_\allowbreak{}model\_\allowbreak{}selection.csv}}
+
+\entry{E3}{\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/blob/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20/outputs/operational_experiment_summary.csv}{outputs/\allowbreak{}operational\_\allowbreak{}experiment\_\allowbreak{}summary.csv}}
+
+\entry{E4}{\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/blob/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20/reports/var_es_methodology.md}{reports/\allowbreak{}var\_\allowbreak{}es\_\allowbreak{}methodology.md}}
+
+\entry{E5}{\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/blob/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20/reports/risk_factor_methodology.md}{reports/\allowbreak{}risk\_\allowbreak{}factor\_\allowbreak{}methodology.md}}
+
+\entry{E6}{\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework/blob/ba2ef3b63635eb287dc46502f5d88d3c11ce5d20/reports/daily_risk_operations_experiment.md}{reports/\allowbreak{}daily\_\allowbreak{}risk\_\allowbreak{}operations\_\allowbreak{}experiment.md}}
+
 \endgroup
 
-\sub{Methods and data}
+\subsection{Methods and data}
+
+
 
 The coverage likelihood follows Kupiec [M1]. The transition likelihood follows the independence component of Christoffersen [M2]. Comparative forecast evaluation [M3] provides a separate basis for studying serially dependent loss differences.
 
+
+
+\textsf{\color{Teal}[S1]} The tail functional gives fractional weight to empirical probability mass at the boundary.
+
+\textsf{\color{Teal}[S2]} A reporting comparison should score the stated quantile at the specified horizon. Symmetric point error has a different optimum.
+
 \begingroup\small\raggedright
+
+
 
 \entry{M1}{\href{https://fraser.stlouisfed.org/files/docs/publications/bog_feds/feds_1995-024.pdf}{P. Kupiec (1995). Techniques for Verifying the Accuracy of Risk Measurement Models. Federal Reserve, FEDS 95-24.}}
 
@@ -178,9 +276,17 @@ The coverage likelihood follows Kupiec [M1]. The transition likelihood follows t
 
 \entry{M3}{\href{https://doi.org/10.1080/07350015.1995.10524599}{F. Diebold and R. Mariano (1995). Comparing Predictive Accuracy. JBES. 10.1080/07350015.1995.10524599}}
 
+
+
+\entry{S1}{\href{https://doi.org/10.1016/S0378-4266(02)00283-2}{Carlo Acerbi and Dirk Tasche (2002). On the coherence of expected shortfall. Journal of Banking \& Finance 26, 1487-1503.}}
+
+\entry{S2}{\href{https://doi.org/10.1198/016214506000001437}{Tilmann Gneiting and Adrian E. Raftery (2007). Strictly proper scoring rules, prediction, and estimation. Journal of the American Statistical Association 102, 359-378.}}
+
 \endgroup
 
-\vfill\textcolor{Teal}{\rule{\linewidth}{.5pt}}
+\medskip\textcolor{Teal}{\rule{\linewidth}{.5pt}}
+
+
 
 {\small\sffamily\href{https://github.com/ReviveCoding/fixed-income-market-risk-framework}{ReviveCoding / fixed-income-market-risk-framework}\par}
 
